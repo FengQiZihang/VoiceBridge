@@ -35,6 +35,6 @@ VoiceBridge 做的就是这一步文字接力：**手机网页 → 你自己的�
 - 会替换电脑剪贴板。向终端粘贴含换行的文字时，请留意目标软件的行为。
 - 不建立数据库，也不保存服务器文字历史；手机草稿只在当前浏览器标签页暂存。
 
-服务器程序从环境变量 `VOICEBRIDGE_ACCESS_KEY` 读取接入密钥，至少32个字符；建议使用随机生成的64位十六进制字符串。Windows 与服务器填写相同密钥即可。服务端默认只监听本机，由反向代理提供 HTTPS。
+服务器程序从环境变量 `VOICEBRIDGE_ACCESS_KEY` 读取接入密钥，至少32个字符；建议使用随机生成的64个十六进制字符。Windows 与服务器填写相同密钥即可。使用 systemd 示例时，将密钥写入 `/etc/voicebridge/relay.env`，可参考 [配置格式](https://github.com/FengQiZihang/VoiceBridge/blob/main/deploy/relay.env.example)。服务端默认只监听本机，由反向代理提供 HTTPS。
 
 这是一个以个人使用体验为出发点的小项目，希望也能对有相同需求的人有所帮助。
