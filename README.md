@@ -1,41 +1,72 @@
-更新日期：2026-12-09
-
 # VoiceBridge
 
-手机使用豆包等输入法说话，在网页检查文字后发送，Windows 把文字写入当前输入框。手机和电脑可以处于不同网络，通过腾讯云 HTTP 中继连接。
+把手机上编辑好的文字，发送并粘贴到 Windows 当前输入框。
 
-## 使用
+手机使用豆包等输入法完成语音转文字，VoiceBridge 只负责文字传输和粘贴。手机无需安装 App，电脑运行一个 Go 编写的 EXE；两端通过 HTTP 中继连接，可以处于不同网络。
 
-1. 从 [Releases](https://github.com/FengQiZihang/VoiceBridge/releases/latest) 下载 `VoiceBridge-windows-amd64.exe`，双击运行。Windows ARM 使用 arm64 版本。
-2. 用手机浏览器扫描电脑连接页的二维码，申请连接；电脑点击“允许连接”。
-3. 电脑点中目标输入框，手机语音输入、校对、发送。
-4. 手机显示电脑的执行结果，原文继续保留。关闭连接页后 EXE 继续在托盘运行，托盘菜单可以重新打开页面或退出。
+```mermaid
+flowchart LR
+    A[手机输入法] --> B[手机网页：编辑、发送]
+    B --> C[HTTP 中继]
+    C --> D[Windows EXE]
+    D --> E[当前输入框 / 剪贴板]
+```
 
-不需要 Tailscale、.NET、Node.js 或管理员权限。程序使用系统浏览器显示连接页；不额外安装桌面框架。默认中继由项目维护者的腾讯云服务器提供，也可以使用 `--relay http://你的服务器/voicebridge` 指定自己的 HTTP 中继。
+## 快速开始
 
-## 行为
+1. 在 [Releases](https://github.com/FengQiZihang/VoiceBridge/releases/latest) 下载 Windows 程序。普通 Intel / AMD 电脑选择 `VoiceBridge-windows-amd64.exe`，Windows ARM 电脑选择 arm64 版本。
+2. 双击运行，用手机浏览器扫描电脑连接页的二维码。
+3. 手机申请连接，电脑点击“允许连接”。
+4. 在电脑上点中目标输入框，再从手机发送文字。
 
-- 默认自动粘贴，支持仅写入剪贴板和暂停；不额外按回车。
-- 剪贴板会被替换，不自动恢复旧内容。含换行文字粘贴到终端可能触发执行，请先用普通文本编辑器核对。
-- 成功表示剪贴板写入或系统接收粘贴事件，不表示读取目标软件后确认结果。
-- 普通权限运行，拒绝向更高权限或无法核实权限的窗口输入。某些特殊控件、锁屏或安全桌面不支持。
-- 手机和电脑使用临时配对，电脑退出后解除会话；异常退出时手机显示离线，服务器最迟在会话创建 12 小时后清理状态。
-- 断网不自动重发正文；相同消息 ID 只读取已有结果。结果未知时先查看电脑，再手动结束该发送记录。
-- 每次会话最多 1024 条不同消息，正文最多 180000 个 UTF-8 字节。达到上限后重启 EXE 并重新配对。
-- 手机尽力用当前标签页的 sessionStorage 保留草稿和发送编号，关闭标签页或清理浏览器数据仍可能丢失。
-- 不持久化正文、不建立数据库、不记录正文日志。HTTP 不提供加密，公网链路上的文字和临时凭据可能被读取或篡改。
+连接页可选择自动粘贴、仅写入剪贴板或暂停接收。关闭连接页后程序继续在系统托盘运行；从托盘退出后解除绑定。不需要安装 .NET、Node.js 或 Tailscale。
 
-## 开发与部署
+## 使用边界
 
-本地根目录为 D 盘 `D:\DevCode\VoiceBridge`。工具、缓存、备份和产物按用途分类并排除出 Git。
+- 不额外按回车；文字本身含换行时，粘贴到终端仍可能触发命令执行。
+- 会替换电脑剪贴板。执行确认表示剪贴板已写入或系统已接收粘贴事件，需要在目标软件中核对实际效果。
+- 断网时保留手机原文，不自动重复发送。结果未知时，先查看电脑再决定是否重发。
+- 不建立数据库，不保存服务器文字历史。手机草稿暂存在当前浏览器标签页，关闭标签页或清理数据可能丢失。
+- 当前使用 HTTP，不提供传输加密；链路上的文字和临时凭据可能被读取或篡改。
+- 不支持向更高权限窗口输入；特殊控件和终端的兼容性取决于目标软件。Windows ARM64 已构建，尚无实机验证。
 
-- [需求说明](docs/需求说明.md)
-- [技术方案](docs/技术方案.md)
-- [环境搭建](docs/环境搭建.md)
-- [开发记录](docs/开发记录.md)
-- [验收记录](docs/验收记录.md)
-- [部署与回退](docs/部署与回退.md)
+## 自托管中继
 
-通用 Go 环境可执行 `go test ./...`，然后构建 Windows 接收端和 Linux 中继。Windows 平台源码仅支持 amd64、arm64；不支持 32 位 Windows。
+发布的 EXE 默认连接作者的中继。也可以在自己的服务器下载 Release 中的 Linux 中继，赋予执行权限后运行：
 
-推送 main 自动检查 Linux 与 Windows；推送版本标签后，GitHub Actions 自动测试、构建并发布 EXE、中继二进制及 SHA-256 校验文件。
+```sh
+chmod +x voicebridge-relay-linux-amd64
+./voicebridge-relay-linux-amd64 -listen 0.0.0.0:18765
+```
+
+放行对应的服务器端口。启动 Windows 客户端时指定自己的地址：
+
+```powershell
+.\VoiceBridge-windows-amd64.exe --relay http://YOUR_SERVER:18765
+```
+
+访问 `http://YOUR_SERVER:18765/api/health` 可检查服务状态。手机页面与中继接口由同一个程序提供，不需要单独部署前端。中继重启后需要重新配对。
+
+生产环境可使用进程管理器和反向代理；仓库中的 [部署配置](deploy) 提供参考，使用前请按自己的环境调整。
+
+## 从源码构建
+
+安装 Go 1.25 或更新版本，克隆仓库并在仓库根目录运行：
+
+```sh
+go test ./...
+```
+
+在 Windows PowerShell 中构建客户端：
+
+```powershell
+go build -trimpath -ldflags "-s -w -H windowsgui" -o VoiceBridge.exe ./cmd/voicebridge
+```
+
+在 Linux 上构建中继：
+
+```sh
+CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o voicebridge-relay ./cmd/relay
+```
+
+Windows 客户端支持 amd64 和 arm64，不支持 32 位系统。网页资源内嵌在二进制中，运行时不依赖源码目录。推送 `main` 触发自动检查，推送 `v*` 版本标签后由 GitHub Actions 构建并发布程序及 SHA-256 校验文件。

@@ -52,4 +52,4 @@ jobs:
       - name: 发布可下载文件
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "VoiceBridge $GITHUB_REF_NAME" --notes-file docs/版本说明.md
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "VoiceBridge $GITHUB_REF_NAME" --generate-notes
