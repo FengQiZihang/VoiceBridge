@@ -32,41 +32,41 @@ flowchart LR
 
 ## 自托管中继
 
-发布的 EXE 默认连接作者的中继。也可以在自己的服务器下载 Release 中的 Linux 中继，赋予执行权限后运行：
+发布的 EXE 默认连接作者的中继。也可以在自己的服务器下载 Release 中的 Linux 中继。以下以 `/opt/voicebridge/voicebridge-relay-linux-amd64` 为示例安装位置，请替换为自己保存文件的绝对路径：
 
 ```sh
-chmod +x voicebridge-relay-linux-amd64
-./voicebridge-relay-linux-amd64 -listen 0.0.0.0:18765
+chmod +x /opt/voicebridge/voicebridge-relay-linux-amd64
+/opt/voicebridge/voicebridge-relay-linux-amd64 -listen 0.0.0.0:18765
 ```
 
-放行对应的服务器端口。启动 Windows 客户端时指定自己的地址：
+放行对应的服务器端口。启动 Windows 客户端时指定自己的地址。下例使用 D 盘示例安装路径，请替换为自己的绝对路径：
 
 ```powershell
-.\VoiceBridge-windows-amd64.exe --relay http://YOUR_SERVER:18765
+& 'D:\Apps\VoiceBridge\VoiceBridge-windows-amd64.exe' --relay http://YOUR_SERVER:18765
 ```
 
 访问 `http://YOUR_SERVER:18765/api/health` 可检查服务状态。手机页面与中继接口由同一个程序提供，不需要单独部署前端。中继重启后需要重新配对。
 
-生产环境可使用进程管理器和反向代理；仓库中的 [部署配置](deploy) 提供参考，使用前请按自己的环境调整。
+生产环境可使用进程管理器和反向代理；仓库中的 [部署配置](https://github.com/FengQiZihang/VoiceBridge/tree/main/deploy) 提供参考，使用前请按自己的环境调整。
 
 ## 从源码构建
 
 安装 Go 1.25 或更新版本，克隆仓库并在仓库根目录运行：
 
 ```sh
-go test ./...
+go test github.com/FengQiZihang/VoiceBridge/...
 ```
 
 在 Windows PowerShell 中构建客户端：
 
 ```powershell
-go build -trimpath -ldflags "-s -w -H windowsgui" -o VoiceBridge.exe ./cmd/voicebridge
+go build -trimpath -ldflags "-s -w -H windowsgui" github.com/FengQiZihang/VoiceBridge/cmd/voicebridge
 ```
 
 在 Linux 上构建中继：
 
 ```sh
-CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o voicebridge-relay ./cmd/relay
+CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' github.com/FengQiZihang/VoiceBridge/cmd/relay
 ```
 
 Windows 客户端支持 amd64 和 arm64，不支持 32 位系统。网页资源内嵌在二进制中，运行时不依赖源码目录。推送 `main` 触发自动检查，推送 `v*` 版本标签后由 GitHub Actions 构建并发布程序及 SHA-256 校验文件。

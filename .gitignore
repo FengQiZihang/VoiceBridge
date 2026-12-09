@@ -2,6 +2,7 @@
 /work/
 /tools/
 /dist/
+/Memory.md
 *.log
 *.exe
 .env
