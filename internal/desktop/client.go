@@ -34,6 +34,7 @@ type View struct {
 type Client struct {
 	mu                          sync.Mutex
 	base, localToken, localHost string
+	accessKey                   string
 	HTTP                        *http.Client
 	info                        protocol.Session
 	view                        View
@@ -50,11 +51,14 @@ type remoteError struct {
 
 func (e *remoteError) Error() string { return e.detail }
 func New(base string, sink Sink) (*Client, error) {
+	return NewWithAccessKey(base, "", sink)
+}
+func NewWithAccessKey(base, accessKey string, sink Sink) (*Client, error) {
 	u, e := url.Parse(strings.TrimRight(base, "/"))
-	if e != nil || u.Scheme != "http" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return nil, errors.New("中继地址必须是 http:// 开头的网址")
+	if e != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return nil, errors.New("请填写有效的 http:// 或 https:// 中继地址")
 	}
-	return &Client{base: u.String(), localToken: relay.Token(), HTTP: &http.Client{Timeout: 27 * time.Second}, sink: sink, cache: map[string]protocol.Result{}, view: View{Mode: "paste"}}, nil
+	return &Client{base: u.String(), accessKey: accessKey, localToken: relay.Token(), HTTP: &http.Client{Timeout: 27 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, sink: sink, cache: map[string]protocol.Result{}, view: View{Mode: "paste"}}, nil
 }
 func (c *Client) remote(ctx context.Context, path, method, token string, body, out any) error {
 	var reader io.Reader
@@ -70,6 +74,9 @@ func (c *Client) remote(ctx context.Context, path, method, token string, body, o
 		return e
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if path == "sessions" && c.accessKey != "" {
+		req.Header.Set("X-VoiceBridge-Key", c.accessKey)
+	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -120,6 +127,10 @@ func (c *Client) Loop(ctx context.Context) {
 			if e := c.remote(ctx, "sessions", "POST", "", struct{}{}, &next); e != nil {
 				c.mu.Lock()
 				c.view.Last = "连接中继失败，正在重试。"
+				var re *remoteError
+				if errors.As(e, &re) && re.code == http.StatusUnauthorized {
+					c.view.Last = "接入密钥无效，请检查配置后重新启动客户端。"
+				}
 				c.mu.Unlock()
 				if !sleep(ctx, 3*time.Second) {
 					return

@@ -214,3 +214,60 @@ func TestRelayWaitIsExcludedFromTransitTime(t *testing.T) {
 		t.Fatal("no result")
 	}
 }
+
+func TestHTTPSRelayAndAccessKey(t *testing.T) {
+	key := strings.Repeat("s", 64)
+	api := relay.NewWithAccessKey(key)
+	var unexpectedKey atomic.Bool
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/sessions" && r.Header.Get("X-VoiceBridge-Key") != "" {
+			unexpectedKey.Store(true)
+		}
+		api.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	c, err := NewWithAccessKey(srv.URL, key, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.HTTP.Transport = srv.Client().Transport
+	var info protocol.Session
+	if err = c.remote(context.Background(), "sessions", "POST", "", struct{}{}, &info); err != nil {
+		t.Fatal(err)
+	}
+	if info.DesktopToken == "" {
+		t.Fatal("no desktop token")
+	}
+	if err = c.remote(context.Background(), "health", "GET", "", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if unexpectedKey.Load() {
+		t.Fatal("service key sent on an unrelated endpoint")
+	}
+	view, _ := json.Marshal(c.Snapshot())
+	if bytes.Contains(view, []byte(key)) {
+		t.Fatal("key leaked to local dashboard")
+	}
+	bad, _ := NewWithAccessKey(srv.URL, "wrong", nil)
+	bad.HTTP.Transport = srv.Client().Transport
+	if err = bad.remote(context.Background(), "sessions", "POST", "", struct{}{}, nil); err == nil {
+		t.Fatal("wrong key accepted")
+	}
+}
+
+func TestRedirectCannotForwardAccessKey(t *testing.T) {
+	var reached atomic.Bool
+	destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached.Store(true) }))
+	defer destination.Close()
+	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, destination.URL, http.StatusTemporaryRedirect)
+	}))
+	defer source.Close()
+	c, _ := NewWithAccessKey(source.URL, strings.Repeat("x", 64), nil)
+	if err := c.remote(context.Background(), "sessions", "POST", "", struct{}{}, nil); err == nil {
+		t.Fatal("redirect accepted")
+	}
+	if reached.Load() {
+		t.Fatal("followed redirect while carrying credentials")
+	}
+}

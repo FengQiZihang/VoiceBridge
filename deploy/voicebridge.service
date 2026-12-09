@@ -5,6 +5,7 @@ After=network.target
 [Service]
 Type=simple
 DynamicUser=yes
+EnvironmentFile=/etc/voicebridge/relay.env
 ExecStart=/opt/voicebridge/current/voicebridge-relay-linux-amd64 -listen 127.0.0.1:18765
 Restart=on-failure
 RestartSec=3

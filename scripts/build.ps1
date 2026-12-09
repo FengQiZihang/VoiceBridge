@@ -1,10 +1,10 @@
 param(
-    [string]$RelayUrl = 'http://43.133.233.235/voicebridge',
+    [string]$RelayUrl = '',
     [string]$GoExecutable = 'go',
     [string]$OutputDirectory = ''
 )
 $ErrorActionPreference = 'Stop'
-if ($RelayUrl -notmatch '^http://[a-zA-Z0-9.:/_-]+$') { throw 'Relay URL contains unsupported characters' }
+if ($RelayUrl -and $RelayUrl -notmatch '^https?://[a-zA-Z0-9.:/_-]+$') { throw 'Relay URL contains unsupported characters' }
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $wrapper = Join-Path $PSScriptRoot 'go.ps1'
 $distRoot = if ($OutputDirectory) { [IO.Path]::GetFullPath($OutputDirectory) } else { Join-Path $projectRoot 'dist' }

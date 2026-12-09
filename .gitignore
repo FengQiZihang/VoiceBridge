@@ -3,6 +3,9 @@
 /tools/
 /dist/
 /Memory.md
+/client.json
+/relay.env
+*.private.json
 *.log
 *.exe
 .env

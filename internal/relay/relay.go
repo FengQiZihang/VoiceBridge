@@ -3,6 +3,7 @@ package relay
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"io"
@@ -37,14 +38,23 @@ type bucket struct {
 	since time.Time
 }
 type Server struct {
-	mu       sync.Mutex
-	sessions map[string]*session
-	limits   map[string]bucket
-	now      func() time.Time
+	mu               sync.Mutex
+	sessions         map[string]*session
+	limits           map[string]bucket
+	now              func() time.Time
+	accessKeyHash    [32]byte
+	requireAccessKey bool
 }
 
 func New() *Server {
 	return &Server{sessions: map[string]*session{}, limits: map[string]bucket{}, now: time.Now}
+}
+
+func NewWithAccessKey(key string) *Server {
+	s := New()
+	s.accessKeyHash = sha256.Sum256([]byte(key))
+	s.requireAccessKey = true
+	return s
 }
 func Token() string {
 	b := make([]byte, 24)
@@ -149,6 +159,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" && r.URL.Path == "/api/health" {
 		write(w, 200, map[string]string{"status": "ok"})
 		return
+	}
+	if r.URL.Path == "/api/sessions" && s.requireAccessKey {
+		provided := sha256.Sum256([]byte(r.Header.Get("X-VoiceBridge-Key")))
+		if subtle.ConstantTimeCompare(provided[:], s.accessKeyHash[:]) != 1 {
+			fail(w, http.StatusUnauthorized, "需要有效的中继接入密钥")
+			return
+		}
 	}
 	s.mu.Lock()
 	s.clean()

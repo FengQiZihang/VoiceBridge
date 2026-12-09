@@ -282,3 +282,28 @@ func TestCanceledPollDoesNotRemainOnline(t *testing.T) {
 	}
 	t.Fatal("canceled poll left online")
 }
+
+func TestServiceAccessKeyIsRequiredBeforeCreatingSessions(t *testing.T) {
+	key := strings.Repeat("k", 64)
+	s := NewWithAccessKey(key)
+	for _, supplied := range []string{"", "wrong", key} {
+		r := httptest.NewRequest("POST", "https://relay/api/sessions", strings.NewReader("{}"))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-VoiceBridge-Key", supplied)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		want := 401
+		if supplied == key {
+			want = 201
+		}
+		if w.Code != want {
+			t.Fatalf("status=%d want=%d", w.Code, want)
+		}
+		if strings.Contains(w.Body.String(), key) {
+			t.Fatal("service key leaked in response")
+		}
+		if supplied != key && len(s.sessions) != 0 {
+			t.Fatal("unauthorized caller allocated a session")
+		}
+	}
+}

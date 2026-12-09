@@ -9,10 +9,11 @@ import (
 	"os/signal"
 )
 
-var defaultRelay = "http://43.133.233.235/voicebridge"
+var defaultRelay string
 
 func main() {
-	relay := flag.String("relay", defaultRelay, "HTTP relay URL")
+	relay := flag.String("relay", "", "Your own HTTP(S) relay URL")
+	config := flag.String("config", "", "Private JSON file containing relay and access_key")
 	noOpen := flag.Bool("no-open", false, "Do not open browser at startup")
 	connectionFile := flag.String("connection-file", "", "Write the private local connection URL for testing")
 	check := flag.String("desktop-check", "", "Write native clipboard and paste verification JSON")
@@ -30,9 +31,14 @@ func main() {
 		return
 	}
 	platform.RestrictTarget(uint32(*verifyPID))
+	settings, e := loadSettings(*config, *relay)
+	if e != nil {
+		platform.Alert(e.Error())
+		return
+	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
-	c, e := desktop.New(*relay, platform.Paste)
+	c, e := desktop.NewWithAccessKey(settings.Relay, settings.AccessKey, platform.Paste)
 	if e != nil {
 		platform.Alert(e.Error())
 		return

@@ -1,5 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
+$('transport').textContent=location.protocol==='https:'?'已通过 HTTPS 加密连接。':'当前为 HTTP 明文连接，请勿发送敏感内容。';
 let token='',invite='',pending=null,paired=false,online=false,busy=false,composing=false,lastText='',timer;
 const storage={get(k){try{return sessionStorage.getItem(k)}catch{$('storage').hidden=false;return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{$('storage').hidden=false}},remove(k){try{sessionStorage.removeItem(k)}catch{}}};
 const incoming=new URLSearchParams(location.hash.slice(1)).get('i');

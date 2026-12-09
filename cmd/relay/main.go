@@ -18,7 +18,11 @@ import (
 func main() {
 	addr := flag.String("listen", "127.0.0.1:18765", "HTTP listen address")
 	flag.Parse()
-	api := relay.New()
+	accessKey := strings.TrimSpace(os.Getenv("VOICEBRIDGE_ACCESS_KEY"))
+	if len(accessKey) < 32 {
+		log.Fatal("Set VOICEBRIDGE_ACCESS_KEY to a random key of at least 32 characters")
+	}
+	api := relay.NewWithAccessKey(accessKey)
 	done := make(chan struct{})
 	defer close(done)
 	go api.RunCleanup(done)
