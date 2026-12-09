@@ -1,0 +1,7 @@
+/backups/
+/work/
+/tools/
+/dist/
+*.log
+*.exe
+.env

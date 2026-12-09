@@ -1,0 +1,55 @@
+name: 验证与构建
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache: true
+      - run: go test ./...
+      # Native Win32 APIs return unmanaged pointers, outside Go's heap.
+      - run: go vet -unsafeptr=false ./...
+      - if: runner.os == 'Linux'
+        run: go test -race ./internal/relay ./internal/desktop
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache: true
+      - name: 生成单文件程序
+        shell: bash
+        run: |
+          mkdir -p dist
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags='-s -w -H windowsgui' -o dist/VoiceBridge-windows-amd64.exe ./cmd/voicebridge
+          GOOS=windows GOARCH=arm64 go build -trimpath -ldflags='-s -w -H windowsgui' -o dist/VoiceBridge-windows-arm64.exe ./cmd/voicebridge
+          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o dist/voicebridge-relay-linux-amd64 ./cmd/relay
+          cd dist && sha256sum * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VoiceBridge-${{ github.ref_name }}
+          path: dist/*
+      - name: 发布可下载文件
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "VoiceBridge $GITHUB_REF_NAME" --notes-file docs/版本说明.md
