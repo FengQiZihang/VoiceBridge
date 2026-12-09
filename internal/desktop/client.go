@@ -137,7 +137,9 @@ func (c *Client) Loop(ctx context.Context) {
 			c.mu.Unlock()
 		}
 		var event protocol.Event
+		started := time.Now()
 		e := c.remote(ctx, "desktop/poll", "POST", info.DesktopToken, struct{}{}, &event)
+		elapsed := time.Since(started)
 		if e != nil {
 			c.mu.Lock()
 			c.view.Online = false
@@ -177,7 +179,10 @@ func (c *Client) Loop(ctx context.Context) {
 			c.mu.Unlock()
 			if !found {
 				result = protocol.Result{ID: event.ID}
-				if event.Deadline == 0 || time.Now().UnixMilli() > event.Deadline {
+				// Subtract time spent waiting at the relay from the measured round
+				// trip. Wall clocks on the PC and relay need not agree.
+				transit := elapsed - time.Duration(event.WaitMS)*time.Millisecond
+				if event.ValidForMS <= 0 || event.ValidForMS > 15000 || event.WaitMS < 0 || transit > time.Duration(event.ValidForMS)*time.Millisecond {
 					result.State = "failed"
 					result.Detail = "文字投递已过期，未执行输入；请核对电脑后重新发送"
 				} else if paused {

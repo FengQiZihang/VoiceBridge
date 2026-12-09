@@ -243,6 +243,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			ch := make(chan protocol.Event, 1)
 			v.waiter = ch
+			started := time.Now()
 			s.mu.Unlock()
 			var event protocol.Event
 			select {
@@ -255,6 +256,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			s.mu.Lock()
 			if v.waiter == ch {
 				v.waiter = nil
+			}
+			if event.Kind == "text" {
+				event.WaitMS = time.Since(started).Milliseconds()
+				if m := v.messages[event.ID]; m != nil {
+					event.ValidForMS = m.deadline.Add(-10 * time.Second).Sub(s.now()).Milliseconds()
+				}
 			}
 			write(w, 200, event)
 			return
@@ -368,7 +375,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			m := &message{hash: hash, result: protocol.Result{ID: b.ID, State: "pending", Detail: "等待电脑执行"}, deadline: s.now().Add(25 * time.Second)}
 			select {
-			case v.waiter <- protocol.Event{Kind: "text", ID: b.ID, Text: b.Text, Deadline: s.now().Add(15 * time.Second).UnixMilli()}:
+			case v.waiter <- protocol.Event{Kind: "text", ID: b.ID, Text: b.Text}:
 				v.messages[b.ID] = m
 				write(w, 202, m.result)
 			default:

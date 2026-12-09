@@ -148,7 +148,7 @@ func TestExpiredDeliveryNeverCallsInput(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/desktop/poll":
 			if delivered.Add(1) == 1 {
-				_ = json.NewEncoder(w).Encode(protocol.Event{Kind: "text", ID: strings.Repeat("e", 32), Text: "expired", Deadline: time.Now().Add(-time.Second).UnixMilli()})
+				_ = json.NewEncoder(w).Encode(protocol.Event{Kind: "text", ID: strings.Repeat("e", 32), Text: "expired", ValidForMS: -1})
 			} else {
 				<-r.Context().Done()
 			}
@@ -174,5 +174,43 @@ func TestExpiredDeliveryNeverCallsInput(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("no expiry result")
+	}
+}
+
+func TestRelayWaitIsExcludedFromTransitTime(t *testing.T) {
+	api := relay.New()
+	var delivered, inputs atomic.Int32
+	results := make(chan protocol.Result, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/desktop/poll":
+			if delivered.Add(1) == 1 {
+				time.Sleep(1100 * time.Millisecond)
+				_ = json.NewEncoder(w).Encode(protocol.Event{Kind: "text", ID: strings.Repeat("w", 32), Text: "valid after long wait", ValidForMS: 1000, WaitMS: 1100})
+			} else {
+				<-r.Context().Done()
+			}
+		case "/api/desktop/result":
+			var result protocol.Result
+			_ = json.NewDecoder(r.Body).Decode(&result)
+			results <- result
+			_, _ = w.Write([]byte("{}"))
+		default:
+			api.ServeHTTP(w, r)
+		}
+	}))
+	defer srv.Close()
+	c, _ := New(srv.URL, func(text, mode string) (string, string) { inputs.Add(1); return "done", "verified" })
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); c.Loop(ctx) }()
+	defer func() { cancel(); <-done }()
+	select {
+	case result := <-results:
+		if result.State != "done" || inputs.Load() != 1 {
+			t.Fatalf("%+v inputs=%d", result, inputs.Load())
+		}
+	case <-time.After(4 * time.Second):
+		t.Fatal("no result")
 	}
 }

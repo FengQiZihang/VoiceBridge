@@ -6,7 +6,8 @@ type Event struct {
 	Text       string `json:"text,omitempty"`
 	PhoneToken string `json:"phone_token,omitempty"`
 	Label      string `json:"label,omitempty"`
-	Deadline   int64  `json:"deadline,omitempty"`
+	ValidForMS int64  `json:"valid_for_ms,omitempty"`
+	WaitMS     int64  `json:"wait_ms,omitempty"`
 }
 
 type Result struct {

@@ -15,3 +15,4 @@ func Alert(text string)                                  { fmt.Println(text) }
 func Tray(ctx context.Context, open, pause, quit func()) { <-ctx.Done() }
 func DesktopCheck(path string) bool                      { return false }
 func CheckTarget(path string)                            {}
+func RestrictTarget(pid uint32)                          {}

@@ -18,7 +18,7 @@ systemctl daemon-reload
 systemctl enable voicebridge.service
 systemctl restart voicebridge.service
 for n in 1 2 3 4 5; do
-    if curl -fsS http://127.0.0.1:18765/api/health; then break; fi
+    if curl -fsS http://127.0.0.1:18765/api/health 2>/dev/null; then break; fi
     sleep 1
 done
 curl -fsS http://127.0.0.1:18765/api/health > /dev/null
@@ -41,5 +41,5 @@ if ! docker exec nginx nginx -t; then
     exit 1
 fi
 docker exec nginx nginx -s reload
-curl --retry 3 --retry-delay 1 -fsS -H 'Host: 43.133.233.235' http://127.0.0.1/voicebridge/api/health
+curl --retry 3 --retry-delay 1 --retry-all-errors -fsS -H 'Host: 43.133.233.235' http://127.0.0.1/voicebridge/api/health
 systemctl is-active voicebridge.service

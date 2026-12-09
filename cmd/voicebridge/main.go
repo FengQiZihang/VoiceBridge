@@ -17,6 +17,7 @@ func main() {
 	connectionFile := flag.String("connection-file", "", "Write the private local connection URL for testing")
 	check := flag.String("desktop-check", "", "Write native clipboard and paste verification JSON")
 	target := flag.String("check-target", "", "Internal desktop check target")
+	verifyPID := flag.Uint("verify-target-pid", 0, "Limit paste verification to one dedicated test process")
 	flag.Parse()
 	if *target != "" {
 		platform.CheckTarget(*target)
@@ -28,6 +29,7 @@ func main() {
 		}
 		return
 	}
+	platform.RestrictTarget(uint32(*verifyPID))
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
 	c, e := desktop.New(*relay, platform.Paste)

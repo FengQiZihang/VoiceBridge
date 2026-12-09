@@ -33,6 +33,8 @@ func Alert(text string) {
 
 var testPID atomic.Uint32
 
+func RestrictTarget(pid uint32) { testPID.Store(pid) }
+
 type point struct{ X, Y int32 }
 type msg struct {
 	Hwnd           uintptr
@@ -315,6 +317,12 @@ func CheckTarget(path string) {
 		if (m == 7 || (m == 6 && w&0xffff != 0)) && edit != 0 {
 			proc("SetFocus").Call(edit)
 		}
+		if m == 0x113 && edit != 0 {
+			b := make([]uint16, 4096)
+			proc("GetWindowTextW").Call(edit, uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)))
+			data, _ := json.Marshal(map[string]string{"actual": syscall.UTF16ToString(b)})
+			_ = os.WriteFile(path+".result", data, 0600)
+		}
 		v, _, _ := proc("DefWindowProcW").Call(h, uintptr(m), w, l)
 		return v
 	})
@@ -334,7 +342,8 @@ func CheckTarget(path string) {
 	proc("SetFocus").Call(edit)
 	b, _ := json.Marshal(checkReady{Window: h, Edit: edit, PID: uint32(os.Getpid())})
 	_ = os.WriteFile(path, b, 0600)
-	go func() { time.Sleep(30 * time.Second); os.Exit(2) }()
+	proc("SetTimer").Call(h, 1, 200, 0)
+	go func() { time.Sleep(60 * time.Second); os.Exit(2) }()
 	var m msg
 	for {
 		v, _, _ := proc("GetMessageW").Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
