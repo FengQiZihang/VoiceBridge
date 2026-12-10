@@ -2,7 +2,7 @@
 /work/
 /tools/
 /dist/
-/Memory.md
+/MEMORY.md
 /client.json
 /relay.env
 *.private.json
